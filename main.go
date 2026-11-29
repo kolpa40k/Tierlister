@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"log"
 
@@ -12,14 +13,19 @@ import (
 	"tierlist-app/ui"
 )
 
+var iconData []byte
+
 func main() {
-	myApp := app.New()
+	myApp := app.NewWithID("com.kolpa40k.tierlist")
 
 	app.SetMetadata(fyne.AppMetadata{
-		Name:    "Tierlist",
-		Version: "1.2.0",
+		Name:    "Tierlister",
+		Version: "2.0.0",
 		ID:      "com.kolpa40k.tierlist",
 	})
+
+	appIcon := fyne.NewStaticResource("icon.png", iconData)
+	myApp.SetIcon(appIcon)
 
 	settings, err := storage.LoadSettings()
 	if err != nil {
@@ -31,6 +37,7 @@ func main() {
 	ui.ApplyPreset(myApp, settings.ThemeName)
 
 	myWindow := myApp.NewWindow("Tier List Maker")
+	myWindow.SetIcon(appIcon)
 	myWindow.Resize(fyne.NewSize(900, 600))
 
 	categories, loadErr := storage.LoadCategories()
@@ -67,4 +74,6 @@ func main() {
 	}
 
 	myWindow.ShowAndRun()
+	myWindow.SetIcon(appIcon)
+	myApp.Run()
 }

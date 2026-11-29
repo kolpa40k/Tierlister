@@ -44,6 +44,7 @@ type TierItem struct {
 type Tier struct {
 	Name  string     `json:"name"`
 	Items []TierItem `json:"items"`
+	Color string     `json:"color,omitempty"`
 }
 
 type TierList struct {
