@@ -28,6 +28,7 @@ type TierListScreen struct {
 	tlIdx        int
 	tierList     models.TierList
 	tierRows     []*TierRow
+	tiersVBox    *fyne.Container
 	topBar       *fyne.Container
 	poolBox      *fyne.Container
 	poolPanel    fyne.CanvasObject
@@ -75,19 +76,13 @@ func (ts *TierListScreen) buildUI() {
 	topSection := container.NewVBox(ts.topBar, titleContainer)
 
 	// --- Тиры (вертикально) ---
-	tiersVBox := container.NewVBox()
-	ts.tierRows = nil
-	for i := range ts.tierList.Tiers {
-		tier := &ts.tierList.Tiers[i]
-		row := NewTierRow(tier, ts)
-		ts.tierRows = append(ts.tierRows, row)
-		tiersVBox.Add(row)
-	}
+	ts.tiersVBox = container.NewVBox()
+	ts.rebuildTierRows()
 
 	// --- Основной контент ---
 	mainContent := container.NewBorder(
 		topSection, nil, nil, nil,
-		container.NewVScroll(tiersVBox),
+		container.NewVScroll(ts.tiersVBox),
 	)
 	// --- FAB (круглая кнопка) в нижнем правом углу ---
 	fab := widget.NewButtonWithIcon("", theme.ContentAddIcon(), func() {
@@ -190,14 +185,14 @@ func (ts *TierListScreen) togglePool() {
 
 func (ts *TierListScreen) toggleEditMode() {
 	ts.editMode = !ts.editMode
+
 	if ts.editMode {
 		ts.editBtn.SetText("Готово")
 	} else {
 		ts.editBtn.SetText("Изменить")
 	}
-	for _, row := range ts.tierRows {
-		row.Refresh()
-	}
+
+	ts.rebuildTierRows()
 	ts.rebuildPool()
 }
 
@@ -474,4 +469,89 @@ func (ts *TierListScreen) setupCloseHandler() {
 	ts.window.SetCloseIntercept(func() {
 		fyne.CurrentApp().Quit()
 	})
+}
+
+func (ts *TierListScreen) rebuildTierRows() {
+	ts.tiersVBox.Objects = nil
+	ts.tierRows = nil
+
+	for i := range ts.tierList.Tiers {
+		tier := &ts.tierList.Tiers[i]
+		row := NewTierRow(tier, ts)
+
+		ts.tierRows = append(ts.tierRows, row)
+		ts.tiersVBox.Add(row)
+	}
+
+	if ts.editMode {
+		addRow := NewAddTierRow(func() {
+			ts.addTier()
+		})
+
+		ts.tiersVBox.Add(addRow)
+	}
+
+	ts.tiersVBox.Refresh()
+}
+
+func (ts *TierListScreen) addTier() {
+	if !ts.editMode {
+		return
+	}
+
+	newTier := models.Tier{
+		Name:  "Новый тир",
+		Items: []models.TierItem{},
+	}
+
+	ts.tierList.Tiers = append(
+		ts.tierList.Tiers,
+		newTier,
+	)
+
+	ts.rebuildTierRows()
+	ts.save()
+}
+
+func (ts *TierListScreen) deleteTier(tier *models.Tier) {
+	if !ts.editMode {
+		return
+	}
+
+	dialog.ShowConfirm(
+		"Удаление тира",
+		fmt.Sprintf(
+			"Удалить тир «%s»?\n"+
+				"Все его картинки вернутся в пул.",
+			tier.Name,
+		),
+		func(ok bool) {
+			if !ok || !ts.editMode {
+				return
+			}
+
+			for i := range ts.tierList.Tiers {
+				if &ts.tierList.Tiers[i] != tier {
+					continue
+				}
+
+				ts.tierList.Pool = append(
+					ts.tierList.Pool,
+					tier.Items...,
+				)
+
+				ts.tierList.Tiers = append(
+					ts.tierList.Tiers[:i],
+					ts.tierList.Tiers[i+1:]...,
+				)
+
+				ts.rebuildTierRows()
+				ts.rebuildPool()
+				ts.save()
+
+				return
+			}
+		},
+		ts.window,
+	)
 }
